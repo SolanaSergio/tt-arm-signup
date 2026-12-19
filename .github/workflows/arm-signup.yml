@@ -33,7 +33,7 @@ jobs:
         run: |
           wget -q https://dl.google.com/android/repository/platform-tools-latest-linux.zip
           sudo unzip -q platform-tools-latest-linux.zip -d /usr/local
-          echo 'PATH=/usr/local/platform-tools:$PATH' >> $GITHUB_ENV
+          printf 'PATH=%s:/usr/local/platform-tools\n' "$PATH" >> $GITHUB_ENV
       - name: Download APKs + frida
         run: |
           mkdir -p apk
