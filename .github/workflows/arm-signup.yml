@@ -1,0 +1,35 @@
+name: arm-signup
+on: [workflow_dispatch]
+jobs:
+  android:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - run: sudo mkdir -p /dev/binderfs && sudo mount -t binder binder /dev/binderfs && ls /dev/binderfs
+      - name: Boot redroid 12 arm64 (native 32-bit)
+        run: |
+          docker run -itd --privileged --name redroid \
+            -v /dev/binderfs:/dev/binderfs \
+            -p 5555:5555 \
+            redroid/redroid:12.0.0-latest \
+            androidboot.hardware=redroid androidboot.redroid_width=1080 androidboot.redroid_height=2400 androidboot.redroid_dpi=420
+          sleep 5
+          docker logs redroid | tail -5
+      - name: Wait for Android boot
+        run: |
+          for i in $(seq 1 60); do
+            if docker exec redroid getprop sys.boot_completed 2>/dev/null | grep -q 1; then echo BOOTED; break; fi
+            sleep 5
+          done
+          docker exec redroid sh -c "getprop ro.product.cpu.abilist; getprop ro.zygote; ls /system/bin/app_process32"
+          docker exec redroid sh -c "ps -A | grep zygote"
+      - name: Install platform-tools
+        run: |
+          wget -q https://dl.google.com/android/repository/platform-tools-latest-linux.zip
+          sudo unzip -q platform-tools-latest-linux.zip -d /usr/local
+          echo 'export PATH=/usr/local/platform-tools:$PATH' >> $GITHUB_ENV
+      - name: ADB connect + install TikTok Pro
+        run: |
+          adb connect localhost:5555
+          adb devices
+          adb -s localhost:5555 shell getprop sys.boot_completed
