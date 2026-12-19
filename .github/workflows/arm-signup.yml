@@ -44,9 +44,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: ADB connect + install TikTok Pro
         run: |
-          adb connect localhost:5555
-          adb devices
-          for i in $(seq 1 60); do adb -s localhost:5555 shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && echo ANDROID-BOOTED && break; sleep 5; done
+          # ensure package service alive before install
+          for i in $(seq 1 60); do
+            if docker exec redroid sh -c "pm list packages" >/dev/null 2>&1; then echo PM-ALIVE; break; fi
+            echo "waiting for package service... $i"; sleep 5
+          done
+          docker exec redroid sh -c "getprop sys.boot_completed" || { echo REDROID-DEAD; exit 1; }
           # stream APKs into container via docker cp + pm session (avoids adb stream dropping)
           docker exec redroid mkdir -p /tmp/apk
           for f in apk/*.apk; do docker cp "$f" redroid:/tmp/apk/ ; done
@@ -60,22 +63,22 @@ jobs:
           docker exec redroid sh -c "pm list packages | grep ugc || echo STILL-NOT-INSTALLED"
       - name: Push frida + launch app
         run: |
-          adb -s localhost:5555 shell "pm list packages | grep ugc || echo NOT-INSTALLED"
-          adb -s localhost:5555 shell "pm path com.ss.android.ugc.tiktok.pro || echo NO-PATH"
-          adb -s localhost:5555 push frida-server-16.5.6-android-arm64 /data/local/tmp/frida-server
-          adb -s localhost:5555 shell "chmod 755 /data/local/tmp/frida-server"
-          adb -s localhost:5555 shell "nohup /data/local/tmp/frida-server >/dev/null 2>&1 &"
+          docker exec redroid sh -c "pm list packages | grep ugc || echo NOT-INSTALLED"
+          docker exec redroid sh -c "pm path com.ss.android.ugc.tiktok.pro || echo NO-PATH"
+          docker cp frida-server-16.5.6-android-arm64 redroid:/data/local/tmp/frida-server
+          docker exec redroid chmod 755 /data/local/tmp/frida-server
+          docker exec -d redroid sh -c "/data/local/tmp/frida-server"
           sleep 3
-          adb -s localhost:5555 shell "monkey -p com.ss.android.ugc.tiktok.pro -c android.intent.category.LAUNCHER 1" || true
+          docker exec redroid sh -c "monkey -p com.ss.android.ugc.tiktok.pro -c android.intent.category.LAUNCHER 1" || true
           sleep 60
-          adb -s localhost:5555 shell "ps -A | grep -E 'ugc.tiktok' || echo APP-NOT-RUNNING"
-          adb -s localhost:5555 shell "logcat -d | grep -iE 'fatal|SIGSEGV|crash|zygote' | tail -30"
+          docker exec redroid sh -c "ps -A | grep ugc.tiktok || echo APP-NOT-RUNNING"
+          docker exec redroid sh -c "logcat -d | grep -iE 'fatal|SIGSEGV|crash' | tail -30"
       - name: Dump state artifact
         if: always()
         run: |
           mkdir -p out
-          adb -s localhost:5555 shell "ps -A" > out/ps.txt 2>&1 || true
-          adb -s localhost:5555 shell "logcat -d" > out/logcat.txt 2>&1 || true
+          docker exec redroid sh -c "ps -A" > out/ps.txt 2>&1 || true
+          docker exec redroid sh -c "logcat -d" > out/logcat.txt 2>&1 || true
           docker logs redroid > out/redroid.log 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: always()
