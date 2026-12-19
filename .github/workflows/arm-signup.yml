@@ -84,9 +84,13 @@ jobs:
           docker exec redroid chmod 755 /data/local/tmp/frida-server
           docker exec -d redroid sh -c "/data/local/tmp/frida-server"
           sleep 3
-          docker exec redroid sh -c "monkey -p com.ss.android.ugc.tiktok.pro -c android.intent.category.LAUNCHER 1" || true
-          sleep 60
+          docker exec redroid sh -c "am start -W -n com.ss.android.ugc.tiktok.pro/com.ss.android.ugc.aweme.splash.SplashActivity" || true
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            sleep 10
+            if docker exec redroid sh -c "ps -A | grep ugc.tiktok" | grep -q ugc; then echo "APP-ALIVE t+$((i*10))s"; fi
+          done
           docker exec redroid sh -c "ps -A | grep ugc.tiktok || echo APP-NOT-RUNNING"
+          docker exec redroid sh -c "logcat -d | grep -aiE 'ugc.tiktok|FATAL|SIGSEGV|AndroidRuntime' | tail -40"
           docker exec redroid sh -c "logcat -d | grep -iE 'fatal|SIGSEGV|crash' | tail -30"
       - name: Dump state artifact
         if: always()
