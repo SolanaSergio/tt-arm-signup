@@ -33,7 +33,7 @@ jobs:
         run: |
           wget -q https://dl.google.com/android/repository/platform-tools-latest-linux.zip
           sudo unzip -q platform-tools-latest-linux.zip -d /usr/local
-          echo 'export PATH=/usr/local/platform-tools:$PATH' >> $GITHUB_ENV
+          echo 'PATH=/usr/local/platform-tools:$PATH' >> $GITHUB_ENV
       - name: Download APKs + frida
         run: |
           mkdir -p apk
@@ -49,7 +49,7 @@ jobs:
         run: |
           adb connect localhost:5555
           adb devices
-          for i in $(seq 1 30); do adb -s localhost:5555 shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && break; sleep 5; done
+          for i in $(seq 1 60); do adb -s localhost:5555 shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && echo ANDROID-BOOTED && break; sleep 5; done
           adb -s localhost:5555 install-multiple -r --bypass-low-target-sdk-block apk/*.apk 2>&1 | tail -2
       - name: Push frida + launch app
         run: |
