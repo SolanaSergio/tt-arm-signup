@@ -29,11 +29,8 @@ jobs:
           docker exec redroid sh -c "getprop ro.product.cpu.abilist; getprop ro.zygote"
           docker exec redroid sh -c "ps -A | grep zygote || echo NO-ZYGOTE32"
           docker exec redroid sh -c "getprop sys.boot_completed"
-      - name: Install platform-tools
-        run: |
-          wget -q https://dl.google.com/android/repository/platform-tools-latest-linux.zip
-          sudo unzip -q platform-tools-latest-linux.zip -d /usr/local
-          printf 'PATH=%s:/usr/local/platform-tools\n' "$PATH" >> $GITHUB_ENV
+      - name: Install adb (arm64 native)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq adb android-tools-adb
       - name: Download APKs + frida
         run: |
           mkdir -p apk
