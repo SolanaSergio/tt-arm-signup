@@ -91,6 +91,25 @@ jobs:
           done
           docker exec redroid sh -c "ps -A | grep ugc.tiktok || echo APP-NOT-RUNNING"
           docker exec redroid sh -c "logcat -d | grep -aiE 'ugc.tiktok|FATAL|SIGSEGV|AndroidRuntime' | tail -40"
+      - name: Warm-up + harvest device state
+        run: |
+          # let the app complete device_register / dsign / seed pipeline (~8 min)
+          sleep 480
+          docker exec redroid sh -c "ps -A | grep ugc.tiktok || echo APP-DIED-DURING-WARMUP"
+          mkdir -p out/harvest
+          # identity: did/iid
+          docker exec redroid sh -c "ls /data/data/com.ss.android.ugc.tiktok.pro/shared_prefs/" > out/harvest/prefs-list.txt 2>&1 || true
+          docker exec redroid cat /data/data/com.ss.android.ugc.tiktok.pro/shared_prefs/*.xml > out/harvest/prefs-all.xml 2>/dev/null || true
+          docker exec redroid sh -c "ls -la /data/data/com.ss.android.ugc.tiktok.pro/files/keva/repo/ 2>/dev/null" > out/harvest/keva-list.txt 2>&1 || true
+          # sdi (the prize): keva sdi tag + .msdata files
+          docker exec redroid sh -c "grep -a -r 'sdi' /data/data/com.ss.android.ugc.tiktok.pro/files/keva/ 2>/dev/null | head -50" > out/harvest/keva-sdi.txt 2>&1 || true
+          docker exec redroid sh -c "ls -la /data/data/com.ss.android.ugc.tiktok.pro/files/.msdata/mssdk/ov/ 2>/dev/null" > out/harvest/msdata-list.txt 2>&1 || true
+          docker exec redroid sh -c "cat /data/data/com.ss.android.ugc.tiktok.pro/files/.msdata/mssdk/ov/.* 2>/dev/null | head -c 4096" > out/harvest/msdata.bin 2>&1 || true
+          # device_register evidence from logcat
+          docker exec redroid sh -c "logcat -d | grep -aiE 'device_register|dsign|zti|get_seed|sec_device_id|dsign_upload' | tail -100" > out/harvest/register-evidence.txt 2>&1 || true
+          # full app data snapshot (tar)
+          docker exec redroid sh -c "cd /data/data/com.ss.android.ugc.tiktok.pro && tar cf - shared_prefs files 2>/dev/null" > out/harvest/appdata.tar 2>/dev/null || true
+          ls -la out/harvest/
           docker exec redroid sh -c "logcat -d | grep -iE 'fatal|SIGSEGV|crash' | tail -30"
       - name: Dump state artifact
         if: always()
