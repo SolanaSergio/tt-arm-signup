@@ -18,7 +18,7 @@ jobs:
           docker run -itd --privileged --name redroid \
             -v /dev/binderfs:/dev/binderfs \
             -p 5555:5555 \
-            redroid/redroid:12.0.0-latest \
+            redroid/redroid@sha256:52332b2d74f337982d5ac281a8020ec297fb1ea05cbdcdaaa9c19a2065ae1adc \
             androidboot.hardware=redroid androidboot.redroid_width=1080 androidboot.redroid_height=2400 androidboot.redroid_dpi=420
       - name: Wait for Android boot
         run: |
@@ -34,7 +34,7 @@ jobs:
             docker run -itd --privileged --name redroid \
               -v /dev/binderfs:/dev/binderfs \
               -p 5555:5555 \
-              redroid/redroid:12.0.0-latest \
+              redroid/redroid@sha256:52332b2d74f337982d5ac281a8020ec297fb1ea05cbdcdaaa9c19a2065ae1adc \
               androidboot.hardware=redroid androidboot.redroid_width=1080 androidboot.redroid_height=2400 androidboot.redroid_dpi=420
             for i in $(seq 1 90); do
               if docker exec redroid sh -c "pm path android" >/dev/null 2>&1; then echo PM-ALIVE at $i; break; fi
