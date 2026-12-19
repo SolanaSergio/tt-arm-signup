@@ -47,10 +47,16 @@ jobs:
           adb connect localhost:5555
           adb devices
           for i in $(seq 1 60); do adb -s localhost:5555 shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && echo ANDROID-BOOTED && break; sleep 5; done
-          set -x
-          adb -s localhost:5555 install-multiple -r apk/TikTok_Pro-48.1.4.apk apk/config.armeabi_v7a.apk apk/config.en.apk apk/config.xxhdpi.apk apk/df_a_dex.apk apk/df_location.apk apk/df_location.config.armeabi_v7a.apk apk/df_pns_biz.apk apk/df_pns_biz.config.armeabi_v7a.apk > install.log 2>&1 || true
-          cat install.log | tail -40
-          adb -s localhost:5555 shell "pm list packages | grep ugc || echo STILL-NOT-INSTALLED"
+          # stream APKs into container via docker cp + pm session (avoids adb stream dropping)
+          docker exec redroid mkdir -p /tmp/apk
+          for f in apk/*.apk; do docker cp "$f" redroid:/tmp/apk/ ; done
+          SID=$(docker exec redroid sh -c "pm install-create -r -t" | grep -oE "[0-9]+")
+          echo SID=$SID
+          for f in TikTok_Pro-48.1.4.apk config.armeabi_v7a.apk config.en.apk config.xxhdpi.apk df_a_dex.apk df_location.apk df_location.config.armeabi_v7a.apk df_pns_biz.apk df_pns_biz.config.armeabi_v7a.apk; do
+            docker exec redroid sh -c "pm install-write -S $(stat -c%s apk/$f) $SID base_$f -" < apk/$f || { echo WRITE-FAIL $f; break; }
+          done
+          docker exec redroid sh -c "pm install-commit $SID" || echo COMMIT-FAIL
+          docker exec redroid sh -c "pm list packages | grep ugc || echo STILL-NOT-INSTALLED"
       - name: Push frida + launch app
         run: |
           adb -s localhost:5555 shell "pm list packages | grep ugc || echo NOT-INSTALLED"
