@@ -53,7 +53,8 @@ jobs:
           SID=$(docker exec redroid sh -c "pm install-create -r -t" | grep -oE "[0-9]+")
           echo SID=$SID
           for f in TikTok_Pro-48.1.4.apk config.armeabi_v7a.apk config.en.apk config.xxhdpi.apk df_a_dex.apk df_location.apk df_location.config.armeabi_v7a.apk df_pns_biz.apk df_pns_biz.config.armeabi_v7a.apk; do
-            docker exec redroid sh -c "pm install-write -S $(stat -c%s apk/$f) $SID base_$f -" < apk/$f || { echo WRITE-FAIL $f; break; }
+            SZ=$(stat -c%s "apk/$f")
+            docker exec -i redroid sh -c "pm install-write -S $SZ $SID $f -" < "apk/$f" || { echo WRITE-FAIL $f; break; }
           done
           docker exec redroid sh -c "pm install-commit $SID" || echo COMMIT-FAIL
           docker exec redroid sh -c "pm list packages | grep ugc || echo STILL-NOT-INSTALLED"
