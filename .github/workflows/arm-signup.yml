@@ -62,7 +62,6 @@ jobs:
           adb -s localhost:5555 shell "ps -A" > out/ps.txt 2>&1 || true
           adb -s localhost:5555 shell "logcat -d" > out/logcat.txt 2>&1 || true
           docker logs redroid > out/redroid.log 2>&1 || true
-        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: state, path: out}
