@@ -50,14 +50,16 @@ jobs:
           adb -s localhost:5555 install-multiple -r --bypass-low-target-sdk-block apk/*.apk 2>&1 | tail -2
       - name: Push frida + launch app
         run: |
+          adb -s localhost:5555 shell "pm list packages | grep ugc || echo NOT-INSTALLED"
+          adb -s localhost:5555 shell "pm path com.ss.android.ugc.tiktok.pro || echo NO-PATH"
           adb -s localhost:5555 push frida-server-16.5.6-android-arm64 /data/local/tmp/frida-server
           adb -s localhost:5555 shell "chmod 755 /data/local/tmp/frida-server"
           adb -s localhost:5555 shell "nohup /data/local/tmp/frida-server >/dev/null 2>&1 &"
           sleep 3
-          adb -s localhost:5555 shell "am start -n com.ss.android.ugc.tiktok.pro/com.ss.android.ugc.aweme.splash.SplashActivity"
-          sleep 45
-          adb -s localhost:5555 shell "ps -A | grep ugc.tiktok || echo APP-NOT-RUNNING"
-          adb -s localhost:5555 shell "logcat -d -t 200 | grep -iE 'fatal|crash' | tail -20"
+          adb -s localhost:5555 shell "monkey -p com.ss.android.ugc.tiktok.pro -c android.intent.category.LAUNCHER 1" || true
+          sleep 60
+          adb -s localhost:5555 shell "ps -A | grep -E 'ugc.tiktok' || echo APP-NOT-RUNNING"
+          adb -s localhost:5555 shell "logcat -d | grep -iE 'fatal|SIGSEGV|crash|zygote' | tail -30"
       - name: Dump state artifact
         if: always()
         run: |
