@@ -26,6 +26,21 @@ jobs:
             if docker exec redroid getprop sys.boot_completed 2>/dev/null | grep -q 1; then echo BOOTED at $i; break; fi
             sleep 5
           done
+          # verify package manager actually alive; if not, reboot container once
+          if ! docker exec redroid sh -c "pm path android" >/dev/null 2>&1; then
+            echo "PM dead after boot — recreating redroid"
+            docker rm -f redroid
+            sleep 3
+            docker run -itd --privileged --name redroid \
+              -v /dev/binderfs:/dev/binderfs \
+              -p 5555:5555 \
+              redroid/redroid:12.0.0-latest \
+              androidboot.hardware=redroid androidboot.redroid_width=1080 androidboot.redroid_height=2400 androidboot.redroid_dpi=420
+            for i in $(seq 1 90); do
+              if docker exec redroid sh -c "pm path android" >/dev/null 2>&1; then echo PM-ALIVE at $i; break; fi
+              sleep 5
+            done
+          fi
           docker exec redroid sh -c "getprop ro.product.cpu.abilist; getprop ro.zygote"
           docker exec redroid sh -c "ps -A | grep zygote || echo NO-ZYGOTE32"
           docker exec redroid sh -c "getprop sys.boot_completed"
